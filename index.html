@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Escape from Makcik DM: Lembayung SMKA Miri</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #141218; font-family: system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #game-wrap {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: #141218;
+    }
+    canvas#game {
+      width: 100%; height: 100%; display: block;
+      touch-action: none;
+    }
+    .is-hidden { display: none !important; pointer-events: none !important; }
+
+    /* HUD */
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 20;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    .hud-top-left {
+      position: absolute; top: 10px; left: 12px;
+      background: rgba(15, 16, 22, 0.72); color: #fff;
+      padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+      min-width: 168px; max-width: 240px; font-size: 12px; line-height: 1.35;
+      backdrop-filter: blur(6px);
+    }
+    .hearts { font-size: 14px; letter-spacing: 1px; margin-bottom: 4px; }
+    .bar-wrap { width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 999px; overflow: hidden; margin-bottom: 6px; }
+    .bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width 0.08s linear; }
+    .obj-title { font-weight: 800; color: #facc15; font-size: 11px; margin-bottom: 2px; }
+    .obj-list div { display: flex; justify-content: space-between; gap: 8px; }
+
+    .hud-top-right {
+      position: absolute; top: 10px; right: 12px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    }
+    .hud-btns { display: flex; gap: 6px; pointer-events: auto; }
+    .mini-btn {
+      background: rgba(20, 22, 30, 0.85); color: #fff;
+      border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
+      padding: 6px 9px; font-size: 11px; font-weight: 700; cursor: pointer;
+      touch-action: manipulation;
+    }
+    .mini-btn.off { opacity: 0.55; }
+    canvas#minimap {
+      width: 102px; height: 102px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.45); background: rgba(18,20,28,0.85);
+    }
+
+    #portrait-tip {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 25; background: rgba(250, 204, 21, 0.94); color: #111827;
+      padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      pointer-events: none; white-space: nowrap;
+    }
+
+    /* Touch Controls */
+    #touch-controls {
+      position: fixed; inset: 0; z-index: 40;
+      pointer-events: none;
+    }
+    #joystick-base {
+      position: absolute; left: 18px; bottom: 18px;
+      width: 116px; height: 116px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.32);
+      pointer-events: auto; touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
+      margin-left: -23px; margin-top: -23px; border-radius: 50%;
+      background: rgba(255,255,255,0.78); box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+    #action-pad {
+      position: absolute; right: 16px; bottom: 16px;
+      display: grid; grid-template-columns: repeat(3, 66px); gap: 8px;
+      pointer-events: auto;
+    }
+    .act-btn {
+      height: 66px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.35);
+      background: rgba(17, 24, 39, 0.82); color: #fff;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      pointer-events: auto; touch-action: none;
+    }
+    .act-btn.active { background: #eab308; color: #111827; border-color: #fef08a; }
+    .act-btn span.ico { font-size: 18px; line-height: 1; }
+
+    /* Overlay Screens */
+    .overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(12, 13, 19, 0.88);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .card {
+      width: min(460px, 100%); background: #1e202c; color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 18px;
+      padding: 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    .card h1 { margin: 0 0 6px; font-size: 20px; color: #facc15; }
+    .card p { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .primary-btn {
+      width: 100%; padding: 13px 16px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #facc15, #f59e0b); color: #111827;
+      font-size: 15px; font-weight: 900; cursor: pointer; touch-action: manipulation;
+    }
+    .sub-note { margin-top: 10px; font-size: 11px; color: #94a3b8; }
+
+    @media (orientation: landscape) {
+      #portrait-tip { display: none; }
+      .hud-top-left { transform: scale(0.92); transform-origin: top left; }
+      canvas#minimap { width: 84px; height: 84px; }
+      #joystick-base { width: 104px; height: 104px; left: 16px; bottom: 14px; }
+      #action-pad { grid-template-columns: repeat(3, 58px); gap: 6px; right: 14px; bottom: 14px; }
+      .act-btn { height: 58px; border-radius: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game"></canvas>
+  </div>
+
+  <div id="hud" class="is-hidden">
+    <div class="hud-top-left">
+      <div class="hearts" id="hearts">❤️❤️❤️❤️❤️</div>
+      <div class="bar-wrap"><div class="bar-fill" id="stamina-bar"></div></div>
+      <div class="obj-title">OBJEKTIF:</div>
+      <div class="obj-list">
+        <div><span>Kunci Pagar</span><span id="obj-key">0/1</span></div>
+        <div><span>Tin Milo</span><span id="obj-milo">0/1</span></div>
+        <div><span>Bungkus Maggi</span><span id="obj-maggi">0/2</span></div>
+        <div><span>Pintu Keluar</span><span id="obj-exit">TERKUNCI</span></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="hud-btns">
+        <button class="mini-btn" id="btn-landscape" type="button">Landscape</button>
+        <button class="mini-btn" id="btn-voice" type="button">Suara: ON</button>
+        <button class="mini-btn" id="btn-mute" type="button">SFX: ON</button>
+      </div>
+      <canvas id="minimap" width="120" height="120"></canvas>
+    </div>
+  </div>
+
+  <div id="portrait-tip">Pusing telefon ke Landscape untuk paparan terbaik</div>
+
+  <div id="touch-controls" class="is-hidden">
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+    <div id="action-pad">
+      <button class="act-btn" id="btn-crouch" type="button"><span class="ico">🧎</span>MENYURUK</button>
+      <button class="act-btn" id="btn-throw" type="button"><span class="ico">🥫</span>BALING TIN</button>
+      <button class="act-btn" id="btn-sprint" type="button"><span class="ico">🏃</span>LARI</button>
+    </div>
+  </div>
+
+  <div id="start-overlay" class="overlay">
+    <div class="card">
+      <h1>LEMBAYUNG SMKA MIRI</h1>
+      <p>Kumpul <b>1 Kunci Pagar</b>, <b>1 Tin Milo</b>, dan <b>2 Bungkus Maggi</b>, kemudian lari ke <b>Pintu Keluar</b> tanpa kantoi dengan Makcik DM!</p>
+      <button class="primary-btn" id="btn-start" type="button">MULA MAIN</button>
+      <div class="sub-note">Komputer: WASD / Arrows, Shift (Lari), C (Menyuruk), E/Space (Baling Tin)</div>
+    </div>
+  </div>
+
+  <div id="end-overlay" class="overlay is-hidden">
+    <div class="card">
+      <h1 id="end-title">TERKANTOI!</h1>
+      <p id="end-desc">Makcik DM dah nampak kamu!</p>
+      <button class="primary-btn" id="btn-retry" type="button">MAIN SEMULA</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('minimap');
+    const mctx = miniCanvas.getContext('2d');
+
+    const hudEl = document.getElementById('hud');
+    const touchEl = document.getElementById('touch-controls');
+    const startOverlay = document.getElementById('start-overlay');
+    const endOverlay = document.getElementById('end-overlay');
+
+    const WORLD_W = 1400;
+    const WORLD_H = 920;
+
+    // Audio FX (Web Audio API)
+    const AudioFX = {
+      ctx: null,
+      muted: false,
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      tone(freq, dur = 0.12, type = 'sine', vol = 0.12) {
+        if (this.muted || !this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur);
+      },
+      pickup() { this.tone(620, 0.09, 'triangle', 0.14); setTimeout(() => this.tone(880, 0.12, 'triangle', 0.14), 70); },
+      throwTin() { this.tone(360, 0.14, 'sawtooth', 0.09); },
+      alert() { this.tone(240, 0.25, 'square', 0.12); },
+      hit() { this.tone(130, 0.32, 'sawtooth', 0.18); },
+      win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.16, 'triangle', 0.14), i * 110)); }
+    };
+
+    // Makcik DM Voice (SpeechSynthesis)
+    const VoiceDM = {
+      enabled: true,
+      lastTime: 0,
+      speak(text, force = false) {
+        if (!this.enabled || !('speechSynthesis' in window)) return;
+        const now = performance.now();
+        if (!force && now - this.lastTime < 2800) return;
+        this.lastTime = now;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          const voices = window.speechSynthesis.getVoices();
+          const ms = voices.find(v => /ms|id/i.test(v.lang));
+          if (ms) u.voice = ms;
+          u.lang = ms ? ms.lang : 'ms-MY';
+          u.pitch = 1.18;
+          u.rate = 1.05;
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+    };
+
+    // Tables & NPCs
+    const tables = [
+      { x: 260, y: 430, r: 58, color: '#38bdf8' },
+      { x: 470, y: 430, r: 58, color: '#a855f7' },
+      { x: 690, y: 430, r: 58, color: '#22d3ee' },
+      { x: 920, y: 430, r: 58, color: '#c084fc' },
+      { x: 1140, y: 430, r: 58, color: '#38bdf8' },
+      { x: 290, y: 660, r: 62, color: '#22d3ee' },
+      { x: 540, y: 660, r: 62, color: '#38bdf8' },
+      { x: 810, y: 660, r: 62, color: '#a855f7' },
+      { x: 1080, y: 660, r: 62, color: '#38bdf8' },
+    ];
+
+    const npcs = tables.flatMap((t, idx) => [
+      { x: t.x - 42, y: t.y - 16, shirt: idx % 2 ? '#f8fafc' : '#cbd5e1' },
+      { x: t.x + 44, y: t.y + 12, shirt: idx % 3 ? '#f1f5f9' : '#334155' },
+    ]);
+
+    const exitDoor = { x: 1290, y: 790, w: 72, h: 90 };
+
+    let state = null;
+    function resetGame() {
+      state = {
+        running: true,
+        hp: 5,
+        stamina: 100,
+        invuln: 0,
+        player: { x: 160, y: 780, r: 16, speed: 175, crouching: false, sprinting: false, angle: 0 },
+        items: [
+          { id: 'key', label: 'Kunci Pagar', x: 1140, y: 315, collected: false, color: '#facc15' },
+          { id: 'milo', label: 'Tin Milo', x: 470, y: 325, collected: false, color: '#38bdf8' },
+          { id: 'maggi', label: 'Bungkus Maggi', x: 690, y: 545, collected: false, color: '#fb923c' },
+          { id: 'maggi', label: 'Bungkus Maggi', x: 1080, y: 750, collected: false, color: '#fb923c' },
+        ],
+        dm: {
+          x: 920, y: 310, r: 20, angle: Math.PI * 0.75,
+          mode: 'patrol', // patrol | investigate | chase
+          targetX: 920, targetY: 310,
+          bubble: '', bubbleTimer: 0,
+          waypoints: [
+            { x: 260, y: 310 }, { x: 690, y: 310 }, { x: 1160, y: 310 },
+            { x: 1160, y: 560 }, { x: 680, y: 560 }, { x: 260, y: 560 }
+          ],
+          wpIdx: 0
+        },
+        tins: [],
+        waves: [],
+        tinCooldown: 0,
+        cam: { x: 0, y: 0 }
+      };
+      updateHud();
+    }
+
+    function updateHud() {
+      if (!state) return;
+      const keyC = state.items.filter(i => i.id === 'key' && i.collected).length;
+      const miloC = state.items.filter(i => i.id === 'milo' && i.collected).length;
+      const maggiC = state.items.filter(i => i.id === 'maggi' && i.collected).length;
+      const unlocked = state.items.every(i => i.collected);
+
+      document.getElementById('hearts').textContent = '❤️'.repeat(Math.max(0, state.hp)) + '🖤'.repeat(Math.max(0, 5 - state.hp));
+      document.getElementById('stamina-bar').style.width = `${Math.max(0, state.stamina)}%`;
+      document.getElementById('obj-key').textContent = `${keyC}/1`;
+      document.getElementById('obj-milo').textContent = `${miloC}/1`;
+      document.getElementById('obj-maggi').textContent = `${maggiC}/2`;
+      document.getElementById('obj-exit').textContent = unlocked ? 'TERBUKA!' : 'TERKUNCI';
+      document.getElementById('obj-exit').style.color = unlocked ? '#4ade80' : '#f87171';
+    }
+
+    // Input state
+    const keys = {};
+    let joyVec = { x: 0, y: 0 };
+    let joyTouchId = null;
+    let touchSprint = false;
+    let touchCrouch = false;
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === 'c' || k === 'control') touchCrouch = !touchCrouch;
+      if ((k === 'e' || k === ' ') && state && state.running) { e.preventDefault(); throwTin(); }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+    // Multi-touch Joystick
+    const joyBase = document.getElementById('joystick-base');
+    const joyKnob = document.getElementById('joystick-knob');
+    const JOY_MAX = 34;
+
+    function setJoy(clientX, clientY) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > JOY_MAX) { dx = (dx / dist) * JOY_MAX; dy = (dy / dist) * JOY_MAX; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / JOY_MAX;
+      joyVec.y = dy / JOY_MAX;
+    }
+    function resetJoy() {
+      joyTouchId = null;
+      joyVec.x = 0; joyVec.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyBase.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      AudioFX.unlock();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      setJoy(t.clientX, t.clientY);
+    }, { passive: false });
+    joyBase.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) setJoy(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+    joyBase.addEventListener('touchend', (e) => {
+      for (const t of e.changedTouches) if (t.identifier === joyTouchId) resetJoy();
+    });
+    joyBase.addEventListener('touchcancel', resetJoy);
+
+    // Action Buttons
+    const btnSprint = document.getElementById('btn-sprint');
+    const btnCrouch = document.getElementById('btn-crouch');
+    const btnThrow = document.getElementById('btn-throw');
+
+    btnSprint.addEventListener('touchstart', (e) => { e.preventDefault(); AudioFX.unlock(); touchSprint = true; btnSprint.classList.add('active'); }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(ev => btnSprint.addEventListener(ev, () => { touchSprint = false; btnSprint.classList.remove('active'); }));
+    btnSprint.addEventListener('mousedown', () => { touchSprint = true; btnSprint.classList.add('active'); });
+    window.addEventListener('mouseup', () => { touchSprint = false; btnSprint.classList.remove('active'); });
+
+    btnCrouch.addEventListener('touchstart', (e) => {
+      e.preventDefault(); AudioFX.unlock();
+      touchCrouch = !touchCrouch;
+      btnCrouch.classList.toggle('active', touchCrouch);
+    }, { passive: false });
+    btnCrouch.addEventListener('click', () => {
+      touchCrouch = !touchCrouch;
+      btnCrouch.classList.toggle('active', touchCrouch);
+    });
+
+    function throwTin() {
+      if (!state || !state.running || state.tinCooldown > 0) return;
+      state.tinCooldown = 1.2;
+      const p = state.player;
+      const tx = p.x + Math.cos(p.angle) * 230;
+      const ty = p.y + Math.sin(p.angle) * 230;
+      state.tins.push({ x: p.x, y: p.y, tx, ty, t: 0 });
+      AudioFX.throwTin();
+    }
+    btnThrow.addEventListener('touchstart', (e) => { e.preventDefault(); AudioFX.unlock(); throwTin(); }, { passive: false });
+    btnThrow.addEventListener('click', () => { AudioFX.unlock(); throwTin(); });
+
+    // Top HUD Controls
+    document.getElementById('btn-landscape').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (_) {}
+    });
+
+    const btnVoice = document.getElementById('btn-voice');
+    btnVoice.addEventListener('click', () => {
+      VoiceDM.enabled = !VoiceDM.enabled;
+      btnVoice.textContent = `Suara: ${VoiceDM.enabled ? 'ON' : 'OFF'}`;
+      btnVoice.classList.toggle('off', !VoiceDM.enabled);
+      if (VoiceDM.enabled) VoiceDM.speak('Suara Makcik DM aktif!', true);
+    });
+
+    const btnMute = document.getElementById('btn-mute');
+    btnMute.addEventListener('click', () => {
+      AudioFX.muted = !AudioFX.muted;
+      btnMute.textContent = `SFX: ${AudioFX.muted ? 'OFF' : 'ON'}`;
+      btnMute.classList.toggle('off', AudioFX.muted);
+    });
+
+    // Start & Retry
+    document.getElementById('btn-start').addEventListener('click', () => {
+      AudioFX.unlock();
+      startOverlay.classList.add('is-hidden');
+      endOverlay.classList.add('is-hidden');
+      hudEl.classList.remove('is-hidden');
+      touchEl.classList.remove('is-hidden');
+      resetGame();
+      VoiceDM.speak('Siapa yang curi Maggi kat Lembayung tu?!', true);
+    });
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      AudioFX.unlock();
+      endOverlay.classList.add('is-hidden');
+      resetGame();
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function circleCollide(ax, ay, ar, bx, by, br) {
+      return Math.hypot(ax - bx, ay - by) < ar + br;
+    }
+
+    function resolveObstacles(entity) {
+      entity.x = Math.max(40, Math.min(WORLD_W - 40, entity.x));
+      entity.y = Math.max(220, Math.min(WORLD_H - 36, entity.y));
+      for (const t of tables) {
+        const dx = entity.x - t.x;
+        const dy = entity.y - t.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minD = entity.r + t.r * 0.72;
+        if (dist < minD) {
+          entity.x = t.x + (dx / dist) * minD;
+          entity.y = t.y + (dy / dist) * minD;
+        }
+      }
+    }
+
+    function canSeePlayer(dm, p) {
+      const dx = p.x - dm.x;
+      const dy = p.y - dm.y;
+      const dist = Math.hypot(dx, dy);
+      const maxRange = p.crouching ? 210 : 340;
+      if (dist > maxRange) return false;
+      const ang = Math.atan2(dy, dx);
+      let diff = ang - dm.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return Math.abs(diff) < 0.56;
+    }
+
+    function finishGame(win) {
+      state.running = false;
+      endOverlay.classList.remove('is-hidden');
+      const title = document.getElementById('end-title');
+      const desc = document.getElementById('end-desc');
+      if (win) {
+        title.textContent = 'BERJAYA LOLOS!';
+        title.style.color = '#4ade80';
+        desc.textContent = 'Kamu berjaya keluar dari Lembayung SMKA Miri dengan semua barang!';
+        AudioFX.win();
+        VoiceDM.speak('Adoi, terlepas pula budak ni!', true);
+      } else {
+        title.textContent = 'TERKANTOI!';
+        title.style.color = '#f87171';
+        desc.textContent = 'Makcik DM dah rampas barang dan catat nama kamu!';
+        AudioFX.hit();
+        VoiceDM.speak('Hoi! Berhenti situ! Nama kamu masuk buku DM!', true);
+      }
+    }
+
+    function update(dt) {
+      if (!state || !state.running) return;
+      const p = state.player;
+      state.tinCooldown = Math.max(0, state.tinCooldown - dt);
+      state.invuln = Math.max(0, state.invuln - dt);
+
+      // Movement input
+      let ix = joyVec.x;
+      let iy = joyVec.y;
+      if (keys['w'] || keys['arrowup']) iy -= 1;
+      if (keys['s'] || keys['arrowdown']) iy += 1;
+      if (keys['a'] || keys['arrowleft']) ix -= 1;
+      if (keys['d'] || keys['arrowright']) ix += 1;
+      const mag = Math.hypot(ix, iy);
+      if (mag > 1) { ix /= mag; iy /= mag; }
+
+      p.crouching = touchCrouch || !!keys['c'] || !!keys['control'];
+      const wantsSprint = (touchSprint || !!keys['shift']) && mag > 0.15 && !p.crouching && state.stamina > 3;
+      p.sprinting = wantsSprint;
+
+      if (p.sprinting) state.stamina = Math.max(0, state.stamina - 34 * dt);
+      else state.stamina = Math.min(100, state.stamina + 20 * dt);
+
+      const spd = p.crouching ? 105 : (p.sprinting ? 275 : 175);
+      p.x += ix * spd * dt;
+      p.y += iy * spd * dt;
+      if (mag > 0.08) p.angle = Math.atan2(iy, ix);
+      resolveObstacles(p);
+
+      // Collect items
+      for (const item of state.items) {
+        if (!item.collected && circleCollide(p.x, p.y, p.r + 12, item.x, item.y, 18)) {
+          item.collected = true;
+          AudioFX.pickup();
+          updateHud();
+        }
+      }
+
+      // Check exit
+      const unlocked = state.items.every(i => i.collected);
+      if (unlocked && p.x > exitDoor.x - 20 && p.y > exitDoor.y - 20) {
+        finishGame(true);
+        return;
+      }
+
+      // Tins & Sound Waves
+      for (let i = state.tins.length - 1; i >= 0; i--) {
+        const tin = state.tins[i];
+        tin.t = Math.min(1, tin.t + dt * 2.8);
+        if (tin.t >= 1) {
+          state.waves.push({ x: tin.tx, y: tin.ty, r: 10, alpha: 0.9 });
+          AudioFX.alert();
+          if (Math.hypot(state.dm.x - tin.tx, state.dm.y - tin.ty) < 420 && state.dm.mode !== 'chase') {
+            state.dm.mode = 'investigate';
+            state.dm.targetX = tin.tx;
+            state.dm.targetY = tin.ty;
+            state.dm.bubble = 'Bunyi apa tu?!';
+            state.dm.bubbleTimer = 2.4;
+            VoiceDM.speak('Bunyi apa tu kat meja sana?!');
+          }
+          state.tins.splice(i, 1);
+        }
+      }
+
+      for (let i = state.waves.length - 1; i >= 0; i--) {
+        const w = state.waves[i];
+        w.r += 260 * dt;
+        w.alpha -= 1.2 * dt;
+        if (w.alpha <= 0) state.waves.splice(i, 1);
+      }
+
+      // Makcik DM AI
+      const dm = state.dm;
+      if (dm.bubbleTimer > 0) {
+        dm.bubbleTimer -= dt;
+        if (dm.bubbleTimer <= 0) dm.bubble = '';
+      }
+
+      const sees = canSeePlayer(dm, p);
+      if (sees) {
+        if (dm.mode !== 'chase') {
+          AudioFX.alert();
+          VoiceDM.speak('Hoi! Siapa yang curi Maggi tu?!');
+        }
+        dm.mode = 'chase';
+        dm.targetX = p.x;
+        dm.targetY = p.y;
+        dm.bubble = 'HOI! SIAPA CURI MAGGI TU?!';
+        dm.bubbleTimer = 1.6;
+      }
+
+      let tx = dm.targetX, ty = dm.targetY, dSpd = 115;
+      if (dm.mode === 'patrol') {
+        const wp = dm.waypoints[dm.wpIdx];
+        tx = wp.x; ty = wp.y;
+        if (Math.hypot(tx - dm.x, ty - dm.y) < 24) dm.wpIdx = (dm.wpIdx + 1) % dm.waypoints.length;
+      } else if (dm.mode === 'investigate') {
+        dSpd = 150;
+        if (Math.hypot(tx - dm.x, ty - dm.y) < 24) dm.mode = 'patrol';
+      } else if (dm.mode === 'chase') {
+        dSpd = 188;
+        if (!sees && Math.hypot(tx - dm.x, ty - dm.y) < 26) dm.mode = 'patrol';
+      }
+
+      const ang = Math.atan2(ty - dm.y, tx - dm.x);
+      dm.angle = ang;
+      dm.x += Math.cos(ang) * dSpd * dt;
+      dm.y += Math.sin(ang) * dSpd * dt;
+      resolveObstacles(dm);
+
+      // Catch player
+      if (state.invuln <= 0 && circleCollide(dm.x, dm.y, dm.r, p.x, p.y, p.r)) {
+        state.hp -= 1;
+        state.invuln = 1.6;
+        dm.mode = 'patrol';
+        dm.bubble = 'Kantoi kamu!';
+        dm.bubbleTimer = 2.0;
+        AudioFX.hit();
+        VoiceDM.speak('Kantoi! Sekali lagi lari, siap kamu!');
+        updateHud();
+        if (state.hp <= 0) { finishGame(false); return; }
+      }
+
+      // Camera
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      state.cam.x = Math.max(0, Math.min(WORLD_W - vw, p.x - vw / 2));
+      state.cam.y = Math.max(0, Math.min(WORLD_H - vh, p.y - vh / 2));
+    }
+
+    function draw() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      ctx.fillStyle = '#141218';
+      ctx.fillRect(0, 0, vw, vh);
+      if (!state) return;
+
+      ctx.save();
+      ctx.translate(-state.cam.x, -state.cam.y);
+
+      // Floor tiles
+      const tile = 48;
+      for (let x = 0; x < WORLD_W; x += tile) {
+        for (let y = 200; y < WORLD_H; y += tile) {
+          const alt = ((x / tile + y / tile) | 0) % 7 === 0;
+          ctx.fillStyle = alt ? '#c99e8a' : '#e6dfd5';
+          ctx.fillRect(x, y, tile - 1, tile - 1);
+        }
+      }
+
+      // Hall back wall & LEMBAYUNG SMKA MIRI
+      ctx.fillStyle = '#554d5a';
+      ctx.fillRect(0, 0, WORLD_W, 210);
+      ctx.fillStyle = '#3b3440';
+      ctx.fillRect(280, 95, 840, 115);
+      ctx.fillStyle = '#f3efe8';
+      ctx.textAlign = 'center';
+      ctx.font = '800 34px Georgia, serif';
+      ctx.fillText('LEMBAYUNG', WORLD_W / 2, 128);
+      ctx.font = '700 15px system-ui, sans-serif';
+      ctx.fillText('SMKA MIRI', WORLD_W / 2, 150);
+
+      // Exit Door
+      const unlocked = state.items.every(i => i.collected);
+      ctx.fillStyle = unlocked ? '#22c55e' : '#dc2626';
+      ctx.fillRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 12px system-ui, sans-serif';
+      ctx.fillText('KELUAR', exitDoor.x + exitDoor.w / 2, exitDoor.y + exitDoor.h / 2 + 4);
+
+      // Tables & NPCs
+      for (const t of tables) {
+        ctx.fillStyle = t.color;
+        ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3; ctx.stroke();
+      }
+      for (const n of npcs) {
+        ctx.fillStyle = n.shirt;
+        ctx.beginPath(); ctx.arc(n.x, n.y, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(n.x, n.y - 2, 7, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Items
+      for (const item of state.items) {
+        if (item.collected) continue;
+        ctx.fillStyle = item.color;
+        ctx.beginPath(); ctx.arc(item.x, item.y, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3; ctx.stroke();
+      }
+
+      // Sound waves
+      for (const w of state.waves) {
+        ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0, w.alpha)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Flying tins
+      for (const tin of state.tins) {
+        const x = tin.x + (tin.tx - tin.x) * tin.t;
+        const y = tin.y + (tin.ty - tin.y) * tin.t;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Makcik DM Vision Cone
+      const dm = state.dm;
+      ctx.fillStyle = dm.mode === 'chase' ? 'rgba(239, 68, 68, 0.34)' : 'rgba(250, 204, 21, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(dm.x, dm.y);
+      ctx.arc(dm.x, dm.y, 320, dm.angle - 0.56, dm.angle + 0.56);
+      ctx.closePath();
+      ctx.fill();
+
+      // Makcik DM
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath(); ctx.arc(dm.x, dm.y, dm.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5; ctx.stroke();
+
+      if (dm.bubble) {
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#111827'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(dm.x - 105, dm.y - 68, 210, 32, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#111827'; ctx.font = '800 12px system-ui, sans-serif';
+        ctx.fillText(dm.bubble, dm.x, dm.y - 48);
+      }
+
+      // Player
+      const p = state.player;
+      if (state.invuln <= 0 || ((state.invuln * 10) | 0) % 2 === 0) {
+        ctx.strokeStyle = p.crouching ? '#38bdf8' : '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(p.x + Math.cos(p.angle) * 8, p.y + Math.sin(p.angle) * 8, 5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Minimap
+      mctx.clearRect(0, 0, 120, 120);
+      const sx = 120 / WORLD_W;
+      const sy = 120 / WORLD_H;
+      for (const item of state.items) {
+        if (item.collected) continue;
+        mctx.fillStyle = item.color;
+        mctx.beginPath(); mctx.arc(item.x * sx, item.y * sy, 3.2, 0, Math.PI * 2); mctx.fill();
+      }
+      mctx.fillStyle = unlocked ? '#4ade80' : '#f87171';
+      mctx.fillRect(exitDoor.x * sx - 3, exitDoor.y * sy - 3, 7, 7);
+      mctx.fillStyle = '#ef4444';
+      mctx.beginPath(); mctx.arc(dm.x * sx, dm.y * sy, 4, 0, Math.PI * 2); mctx.fill();
+      mctx.fillStyle = '#38bdf8';
+      mctx.beginPath(); mctx.arc(p.x * sx, p.y * sy, 4, 0, Math.PI * 2); mctx.fill();
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
